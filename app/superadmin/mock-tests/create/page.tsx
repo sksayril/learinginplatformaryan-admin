@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { toast } from "react-toastify";
 import Sidebar from "@/components/superadmin/layout/Sidebar";
 import Topbar from "@/components/superadmin/layout/Topbar";
 
@@ -95,8 +96,12 @@ export default function CreateMockTestPage() {
 
   // Test Information
   const [testName, setTestName] = useState("SSC CGL 2024 - Tier I (Mock Test 01)");
-  const [category, setCategory] = useState("SSC");
-  const [subCategory, setSubCategory] = useState("CGL");
+  const [category, setCategory] = useState("");
+  const [subCategory, setSubCategory] = useState("");
+  const [dbCategories, setDbCategories] = useState<{ id: string; name: string }[]>([]);
+  const [dbSubCategories, setDbSubCategories] = useState<
+    { id: string; name: string; parentCategoryName: string }[]
+  >([]);
   const [year, setYear] = useState("2024");
   const [totalQuestions, setTotalQuestions] = useState("100");
   const [totalMarks, setTotalMarks] = useState("100");
@@ -121,12 +126,70 @@ export default function CreateMockTestPage() {
   // Publish Settings
   const [status, setStatus] = useState("Publish");
   const [isFreeTest, setIsFreeTest] = useState(false);
-  const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
 
   useEffect(() => {
     const isAuthed = sessionStorage.getItem("superadmin_auth");
     if (!isAuthed) {
       router.replace("/superadmin/login");
+      return;
+    }
+
+    Promise.all([
+      fetch("/api/superadmin/categories").then((r) => r.json()),
+      fetch("/api/superadmin/subcategories").then((r) => r.json()),
+    ])
+      .then(([catData, subData]) => {
+        const cats = catData.categories || [];
+        const subs = subData.subCategories || [];
+        setDbCategories(cats);
+        setDbSubCategories(subs);
+        if (!idParam && cats.length > 0) {
+          setCategory(cats[0].name);
+          const matchingSubs = subs.filter(
+            (s: { parentCategoryName: string }) => s.parentCategoryName === cats[0].name
+          );
+          if (matchingSubs.length > 0) {
+            setSubCategory(matchingSubs[0].name);
+          }
+        }
+      })
+      .catch(() => {});
+
+    const params = new URLSearchParams(window.location.search);
+    const idParam = params.get("id");
+    if (idParam) {
+      setEditingId(idParam);
+      fetch(`/api/superadmin/mock-tests?id=${idParam}`)
+        .then((res) => res.json())
+        .then((data) => {
+          if (data.test) {
+            const t = data.test;
+            setTestName(t.name);
+            setCategory(t.category);
+            setSubCategory(t.subCategory);
+            setYear(t.year);
+            setTotalQuestions(String(t.totalQuestions));
+            setTotalMarks(String(t.totalMarks));
+            setDuration(t.duration);
+            if (Array.isArray(t.questions) && t.questions.length > 0) {
+              setQuestions(
+                t.questions.map((q: QuestionItem, i: number) => ({ ...q, id: i + 1 }))
+              );
+            }
+            setNegativeMarking(t.negativeMarking ?? true);
+            setNegativeValue(t.negativeValue || "0.25");
+            setPassingEnabled(t.passingEnabled ?? true);
+            setPassingValue(t.passingValue || "40");
+            setQuestionShuffle(t.questionShuffle ?? true);
+            setOptionShuffle(t.optionShuffle ?? true);
+            setInstructions(t.instructions || "");
+            setIsFreeTest(t.isFreeTest ?? false);
+            setStatus(t.status === "Published" ? "Publish" : "Draft");
+          }
+        })
+        .catch(() => {});
     }
   }, [router]);
 
@@ -193,9 +256,58 @@ export default function CreateMockTestPage() {
     );
   };
 
-  const showToast = (msg: string) => {
-    setToastMessage(msg);
-    setTimeout(() => setToastMessage(null), 3500);
+  const handleSaveMockTest = async (targetStatus: "Draft" | "Published") => {
+    if (!testName.trim()) {
+      toast.error("Test Name is required.");
+      return;
+    }
+    setSaving(true);
+    try {
+      const method = editingId ? "PUT" : "POST";
+      const payload = {
+        ...(editingId ? { id: editingId } : {}),
+        name: testName.trim(),
+        category,
+        subCategory,
+        year,
+        totalQuestions: Number(totalQuestions) || 100,
+        totalMarks: Number(totalMarks) || 100,
+        duration,
+        questions,
+        negativeMarking,
+        negativeValue,
+        passingEnabled,
+        passingValue,
+        questionShuffle,
+        optionShuffle,
+        instructions,
+        isFreeTest,
+        status: targetStatus,
+      };
+
+      const res = await fetch("/api/superadmin/mock-tests", {
+        method,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        toast.error(data.error || "Failed to save mock test.");
+        return;
+      }
+      if (!editingId && data.test?.id) {
+        setEditingId(data.test.id);
+      }
+      toast.success(
+        targetStatus === "Published"
+          ? `Published "${testName}" to MongoDB!`
+          : `Saved "${testName}" as Draft in MongoDB!`
+      );
+    } catch {
+      toast.error("Network error while saving mock test.");
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -213,12 +325,6 @@ export default function CreateMockTestPage() {
         />
 
         <main className="flex-1 space-y-5 p-4 sm:p-6">
-          {/* Toast */}
-          {toastMessage && (
-            <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-xs font-semibold text-emerald-800 shadow-xs">
-              ✓ {toastMessage}
-            </div>
-          )}
 
           {/* Breadcrumb */}
           <nav className="flex items-center gap-1.5 text-xs text-slate-500">
@@ -324,13 +430,25 @@ export default function CreateMockTestPage() {
                     </label>
                     <select
                       value={category}
-                      onChange={(e) => setCategory(e.target.value)}
+                      onChange={(e) => {
+                        const nextCat = e.target.value;
+                        setCategory(nextCat);
+                        const matching = dbSubCategories.filter(
+                          (s) => s.parentCategoryName === nextCat
+                        );
+                        setSubCategory(matching[0]?.name || "");
+                      }}
                       className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-800 outline-none focus:border-indigo-500"
                     >
-                      <option value="SSC">SSC</option>
-                      <option value="RRB">RRB</option>
-                      <option value="UPSC">UPSC</option>
-                      <option value="Banking">Banking</option>
+                      {dbCategories.length === 0 ? (
+                        <option value="">No categories in DB</option>
+                      ) : (
+                        dbCategories.map((c) => (
+                          <option key={c.id} value={c.name}>
+                            {c.name}
+                          </option>
+                        ))
+                      )}
                     </select>
                   </div>
 
@@ -343,9 +461,18 @@ export default function CreateMockTestPage() {
                       onChange={(e) => setSubCategory(e.target.value)}
                       className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-800 outline-none focus:border-indigo-500"
                     >
-                      <option value="CGL">CGL</option>
-                      <option value="CHSL">CHSL</option>
-                      <option value="MTS">MTS</option>
+                      {dbSubCategories.filter((s) => s.parentCategoryName === category)
+                        .length === 0 ? (
+                        <option value="">No sub-categories</option>
+                      ) : (
+                        dbSubCategories
+                          .filter((s) => s.parentCategoryName === category)
+                          .map((s) => (
+                            <option key={s.id} value={s.name}>
+                              {s.name}
+                            </option>
+                          ))
+                      )}
                     </select>
                   </div>
 
@@ -428,7 +555,7 @@ export default function CreateMockTestPage() {
                             type="button"
                             onClick={() => {
                               setBulkOpen(false);
-                              showToast("CSV/Excel import modal ready.");
+                              toast.info("CSV/Excel import modal ready.");
                             }}
                             className="block w-full rounded-lg px-3 py-1.5 text-left font-medium text-slate-700 hover:bg-slate-50"
                           >
@@ -802,21 +929,19 @@ export default function CreateMockTestPage() {
               <div className="grid grid-cols-2 gap-3">
                 <button
                   type="button"
-                  onClick={() => showToast(`Saved "${testName}" as Draft.`)}
-                  className="flex items-center justify-center gap-2 rounded-xl border border-indigo-200 bg-indigo-50/70 py-3 text-xs font-semibold text-indigo-700 transition hover:bg-indigo-100"
+                  disabled={saving}
+                  onClick={() => handleSaveMockTest("Draft")}
+                  className="flex items-center justify-center gap-2 rounded-xl border border-indigo-200 bg-indigo-50/70 py-3 text-xs font-semibold text-indigo-700 transition hover:bg-indigo-100 disabled:opacity-60"
                 >
-                  💾 Save as Draft
+                  💾 {saving ? "Saving..." : "Save as Draft"}
                 </button>
                 <button
                   type="button"
-                  onClick={() =>
-                    showToast(
-                      `Published "${testName}" with ${questions.length} question(s)!`
-                    )
-                  }
-                  className="flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#4f46e5] to-[#6366f1] py-3 text-xs font-semibold text-white shadow-md shadow-indigo-500/25 transition hover:brightness-105"
+                  disabled={saving}
+                  onClick={() => handleSaveMockTest("Published")}
+                  className="flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#4f46e5] to-[#6366f1] py-3 text-xs font-semibold text-white shadow-md shadow-indigo-500/25 transition hover:brightness-105 disabled:opacity-60"
                 >
-                  🚀 Save &amp; Publish
+                  🚀 {saving ? "Publishing..." : "Save & Publish"}
                 </button>
               </div>
             </div>

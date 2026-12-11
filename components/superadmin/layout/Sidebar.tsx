@@ -1,8 +1,9 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { toast } from "react-toastify";
 
 interface SidebarProps {
   mobileOpen: boolean;
@@ -100,12 +101,50 @@ const MENU_GROUPS: MenuGroup[] = [
   },
 ];
 
+const GROUP_TO_MODULE: Record<string, string> = {
+  category: "Category Management",
+  mocktest: "Mock Test Management",
+  pyq: "PYQ Management",
+  pdf: "PDF Management",
+  subscription: "Subscription & Plans",
+  notification: "Notification & Announcements",
+  users: "User Management",
+  settings: "Settings (System & Integrations)",
+};
+
 export default function Sidebar({
   mobileOpen,
   onCloseMobile,
   collapsed = false,
 }: SidebarProps) {
   const pathname = usePathname();
+  const [isSubAdmin, setIsSubAdmin] = useState(false);
+  const [permissions, setPermissions] = useState<Record<
+    string,
+    { view?: boolean }
+  > | null>(null);
+
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      const sub = sessionStorage.getItem("superadmin_is_subadmin") === "true";
+      setIsSubAdmin(sub);
+      const raw = sessionStorage.getItem("superadmin_permissions");
+      if (raw && raw !== "null") {
+        try {
+          setPermissions(JSON.parse(raw));
+        } catch {
+          setPermissions(null);
+        }
+      }
+    }
+  }, []);
+
+  const hasAccess = (groupId: string) => {
+    if (!isSubAdmin || !permissions) return true;
+    const mod = GROUP_TO_MODULE[groupId];
+    if (!mod) return true;
+    return !!permissions[mod]?.view;
+  };
   const isDashboard = pathname === "/superadmin/dashboard";
   const isCategories = pathname?.startsWith("/superadmin/categories");
   const isManageMockTests = pathname === "/superadmin/mock-tests";
@@ -187,34 +226,51 @@ export default function Sidebar({
         {MENU_GROUPS.map((group) => {
           const isOpen = !!openGroups[group.id];
           const hasItems = group.items && group.items.length > 0;
+          const allowed = hasAccess(group.id);
 
           return (
             <div key={group.id} className="pt-1">
               <button
                 type="button"
-                onClick={() => hasItems && toggleGroup(group.id)}
-                className="flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-[13px] font-semibold text-slate-200 transition hover:bg-white/5"
+                onClick={() => {
+                  if (!allowed) {
+                    toast.error("You do not have permission to access this feature.");
+                    return;
+                  }
+                  if (hasItems) toggleGroup(group.id);
+                }}
+                className={`flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-[13px] font-semibold transition ${
+                  allowed
+                    ? "text-slate-200 hover:bg-white/5"
+                    : "cursor-not-allowed text-slate-500 opacity-75 hover:bg-white/5"
+                }`}
               >
                 <span className="flex items-center gap-2.5">
                   <span className="text-slate-400">{group.icon}</span>
                   {group.label}
                 </span>
-                {hasItems && (
-                  <svg
-                    className={`h-3.5 w-3.5 text-slate-400 transition-transform ${
-                      isOpen ? "rotate-0" : "-rotate-90"
-                    }`}
-                    fill="none"
-                    viewBox="0 0 24 24"
-                    stroke="currentColor"
-                    strokeWidth={2}
-                  >
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
-                  </svg>
+                {!allowed ? (
+                  <span className="text-xs" title="Locked">
+                    🔒
+                  </span>
+                ) : (
+                  hasItems && (
+                    <svg
+                      className={`h-3.5 w-3.5 text-slate-400 transition-transform ${
+                        isOpen ? "rotate-0" : "-rotate-90"
+                      }`}
+                      fill="none"
+                      viewBox="0 0 24 24"
+                      stroke="currentColor"
+                      strokeWidth={2}
+                    >
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
+                    </svg>
+                  )
                 )}
               </button>
 
-              {hasItems && isOpen && (
+              {allowed && hasItems && isOpen && (
                 <ul className="mt-0.5 space-y-0.5 pl-9 pr-2">
                   {group.items!.map((item) => {
                     const href =

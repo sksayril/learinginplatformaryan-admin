@@ -2,10 +2,8 @@
 
 import React, { useState } from "react";
 import { useRouter } from "next/navigation";
-import {
-  DUMMY_SUPERADMIN_CREDENTIALS,
-  validateSuperAdminCredentials,
-} from "@/lib/auth/dummy-credentials";
+import { toast } from "react-toastify";
+import { DUMMY_SUPERADMIN_CREDENTIALS } from "@/lib/auth/dummy-credentials";
 
 export default function LoginFormCard() {
   const router = useRouter();
@@ -25,17 +23,10 @@ export default function LoginFormCard() {
     setInfo("");
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError("");
     setInfo("");
-
-    if (activeTab === "signup") {
-      setInfo(
-        "Super Admin accounts are provisioned by system administrators. Please use Login with the demo credentials."
-      );
-      return;
-    }
 
     if (!identifier.trim() || !password) {
       setError("Please enter both email/mobile number and password.");
@@ -43,23 +34,76 @@ export default function LoginFormCard() {
     }
 
     setIsLoading(true);
-    setTimeout(() => {
-      if (validateSuperAdminCredentials(identifier, password)) {
-        if (typeof window !== "undefined") {
-          sessionStorage.setItem("superadmin_auth", "true");
-          sessionStorage.setItem(
-            "superadmin_email",
-            DUMMY_SUPERADMIN_CREDENTIALS.email
-          );
+
+    try {
+      if (activeTab === "signup") {
+        const res = await fetch("/api/superadmin/signup", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            name: "Super Admin",
+            email: identifier.trim(),
+            password,
+          }),
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          const msg = data.error || "Sign up failed.";
+          setError(msg);
+          toast.error(msg);
+          setIsLoading(false);
+          return;
         }
-        router.push("/superadmin/dashboard");
-      } else {
-        setError(
-          `Invalid credentials. Try ${DUMMY_SUPERADMIN_CREDENTIALS.email} / ${DUMMY_SUPERADMIN_CREDENTIALS.password}`
-        );
+        const successMsg = "Account created in MongoDB! You can now log in.";
+        setInfo(successMsg);
+        toast.success(successMsg);
+        setActiveTab("login");
         setIsLoading(false);
+        return;
       }
-    }, 350);
+
+      const res = await fetch("/api/superadmin/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          identifier: identifier.trim(),
+          password,
+        }),
+      });
+      const data = await res.json();
+
+      if (!res.ok) {
+        const msg = data.error || "Invalid credentials.";
+        setError(msg);
+        toast.error(msg);
+        setIsLoading(false);
+        return;
+      }
+
+      if (typeof window !== "undefined") {
+        sessionStorage.setItem("superadmin_auth", "true");
+        sessionStorage.setItem(
+          "superadmin_email",
+          data.user?.email || identifier.trim()
+        );
+        sessionStorage.setItem("superadmin_role", data.user?.role || "SUPER_ADMIN");
+        sessionStorage.setItem(
+          "superadmin_is_subadmin",
+          data.user?.isSubAdmin ? "true" : "false"
+        );
+        sessionStorage.setItem(
+          "superadmin_permissions",
+          JSON.stringify(data.user?.permissions || null)
+        );
+      }
+      toast.success("Login successful! Redirecting to dashboard...");
+      router.push("/superadmin/dashboard");
+    } catch {
+      const msg = "Network error. Please try again.";
+      setError(msg);
+      toast.error(msg);
+      setIsLoading(false);
+    }
   };
 
   return (

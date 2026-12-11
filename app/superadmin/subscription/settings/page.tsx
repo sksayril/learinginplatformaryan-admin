@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { toast } from "react-toastify";
 import Sidebar from "@/components/superadmin/layout/Sidebar";
 import Topbar from "@/components/superadmin/layout/Topbar";
 
@@ -72,13 +73,39 @@ export default function TransactionSettingsPage() {
   const [enableRefunds, setEnableRefunds] = useState(true);
   const [enablePromo, setEnablePromo] = useState(false);
 
-  const [toast, setToast] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     const isAuthed = sessionStorage.getItem("superadmin_auth");
     if (!isAuthed) {
       router.replace("/superadmin/login");
+      return;
     }
+    fetch("/api/superadmin/subscription/settings")
+      .then((res) => res.json())
+      .then((data) => {
+        if (data.settings) {
+          const s = data.settings;
+          setRzpEnabled(s.rzpEnabled ?? true);
+          setRzpMode(s.rzpMode ?? "live");
+          setStripeEnabled(s.stripeEnabled ?? true);
+          setStripeMode(s.stripeMode ?? "live");
+          setUpiEnabled(s.upiEnabled ?? false);
+          setInvoicePrefix(s.invoicePrefix ?? "EXM");
+          setNextInvoiceNo(s.nextInvoiceNo ?? "1001");
+          setCompanyName(s.companyName ?? "ExamPrep EduTech");
+          setAutoInvoice(s.autoInvoice ?? true);
+          setSendReceipt(s.sendReceipt ?? true);
+          setAllowDownload(s.allowDownload ?? true);
+          setVerification(s.verification ?? "Automatic (Webhook)");
+          setExpiryTime(s.expiryTime ?? "30 Minutes");
+          setRetryLimit(s.retryLimit ?? "3 Times");
+          setAllowPartial(s.allowPartial ?? true);
+          setEnableRefunds(s.enableRefunds ?? true);
+          setEnablePromo(s.enablePromo ?? false);
+        }
+      })
+      .catch(() => {});
   }, [router]);
 
   const handleToggleSidebar = () => {
@@ -90,8 +117,46 @@ export default function TransactionSettingsPage() {
   };
 
   const showToast = (msg: string) => {
-    setToast(msg);
-    setTimeout(() => setToast(null), 3000);
+    toast.info(msg);
+  };
+
+  const handleSaveSettings = async () => {
+    setSaving(true);
+    try {
+      const res = await fetch("/api/superadmin/subscription/settings", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          rzpEnabled,
+          rzpMode,
+          stripeEnabled,
+          stripeMode,
+          upiEnabled,
+          webhookUrl,
+          invoicePrefix,
+          nextInvoiceNo,
+          companyName,
+          autoInvoice,
+          sendReceipt,
+          allowDownload,
+          verification,
+          expiryTime,
+          retryLimit,
+          allowPartial,
+          enableRefunds,
+          enablePromo,
+        }),
+      });
+      if (!res.ok) {
+        toast.error("Failed to save transaction settings.");
+        return;
+      }
+      toast.success("Transaction settings saved to MongoDB!");
+    } catch {
+      toast.error("Network error while saving settings.");
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -109,11 +174,6 @@ export default function TransactionSettingsPage() {
         />
 
         <main className="flex-1 space-y-5 p-4 sm:p-6">
-          {toast && (
-            <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-xs font-semibold text-emerald-800 shadow-xs">
-              ✓ {toast}
-            </div>
-          )}
 
           {/* Breadcrumb */}
           <nav className="flex items-center gap-1.5 text-xs text-slate-500">
@@ -555,10 +615,11 @@ export default function TransactionSettingsPage() {
             </button>
             <button
               type="button"
-              onClick={() => showToast("Transaction settings saved successfully!")}
-              className="rounded-xl bg-gradient-to-r from-[#4f46e5] to-[#6366f1] px-5 py-2.5 text-xs font-semibold text-white shadow-md shadow-indigo-500/25 hover:brightness-105"
+              disabled={saving}
+              onClick={handleSaveSettings}
+              className="rounded-xl bg-gradient-to-r from-[#4f46e5] to-[#6366f1] px-5 py-2.5 text-xs font-semibold text-white shadow-md shadow-indigo-500/25 hover:brightness-105 disabled:opacity-60"
             >
-              💾 Save Settings
+              💾 {saving ? "Saving..." : "Save Settings"}
             </button>
           </div>
         </main>

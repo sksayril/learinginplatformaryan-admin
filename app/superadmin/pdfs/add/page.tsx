@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { toast } from "react-toastify";
 import Sidebar from "@/components/superadmin/layout/Sidebar";
 import Topbar from "@/components/superadmin/layout/Topbar";
 
@@ -11,9 +12,14 @@ export default function AddPdfPaperPage() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
 
+  const [dbCategories, setDbCategories] = useState<{ id: string; name: string }[]>([]);
+  const [dbSubCategories, setDbSubCategories] = useState<
+    { id: string; name: string; parentCategoryName: string }[]
+  >([]);
+
   const [title, setTitle] = useState("");
-  const [exam, setExam] = useState("SSC");
-  const [post, setPost] = useState("CGL");
+  const [exam, setExam] = useState("");
+  const [post, setPost] = useState("");
   const [year, setYear] = useState("2024");
   const [shift, setShift] = useState("Shift-1");
   const [pdfType, setPdfType] = useState<"Free" | "Premium">("Premium");
@@ -21,17 +27,41 @@ export default function AddPdfPaperPage() {
   const [activeVisible, setActiveVisible] = useState(true);
   const [showInPyq, setShowInPyq] = useState(true);
   const [showInStudy, setShowInStudy] = useState(false);
-  const [tags, setTags] = useState<string[]>(["SSC", "CGL", "2024", "Shift-1"]);
+  const [tags, setTags] = useState<string[]>([]);
   const [tagInput, setTagInput] = useState("");
-  const [selectedFileName, setSelectedFileName] = useState("SSC_CGL_2024_Shift1.pdf (2.4 MB)");
+
+  const [selectedFileName, setSelectedFileName] = useState("");
+  const [selectedFileSize, setSelectedFileSize] = useState("");
+  const [uploadedFileUrl, setUploadedFileUrl] = useState("");
+  const [uploading, setUploading] = useState(false);
+  const [saving, setSaving] = useState(false);
   const [addAnother, setAddAnother] = useState(true);
-  const [toast, setToast] = useState<string | null>(null);
 
   useEffect(() => {
     const isAuthed = sessionStorage.getItem("superadmin_auth");
     if (!isAuthed) {
       router.replace("/superadmin/login");
+      return;
     }
+
+    Promise.all([
+      fetch("/api/superadmin/categories").then((r) => r.json()),
+      fetch("/api/superadmin/subcategories").then((r) => r.json()),
+    ])
+      .then(([catData, subData]) => {
+        const cats = catData.categories || [];
+        const subs = subData.subCategories || [];
+        setDbCategories(cats);
+        setDbSubCategories(subs);
+        if (cats.length > 0) {
+          setExam(cats[0].name);
+          const matching = subs.filter(
+            (s: { parentCategoryName: string }) => s.parentCategoryName === cats[0].name
+          );
+          setPost(matching[0]?.name || "");
+        }
+      })
+      .catch(() => toast.error("Failed to load categories."));
   }, [router]);
 
   const handleToggleSidebar = () => {
@@ -39,6 +69,54 @@ export default function AddPdfPaperPage() {
       setMobileOpen((prev) => !prev);
     } else {
       setSidebarCollapsed((prev) => !prev);
+    }
+  };
+
+  const handleFileUpload = async (file: File) => {
+    const maxBytes = 1024 * 1024 * 1024; // 1 GB
+    if (file.size > maxBytes) {
+      toast.error("File size exceeds 1 GB limit.");
+      return;
+    }
+
+    setUploading(true);
+    try {
+      const presignRes = await fetch("/api/upload/presign", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          fileName: file.name,
+          contentType: file.type || "application/pdf",
+          fileSize: file.size,
+          folder: "pdfs",
+        }),
+      });
+      const presignData = await presignRes.json();
+      if (!presignRes.ok) {
+        toast.error(presignData.error || "Failed to prepare upload.");
+        return;
+      }
+
+      const uploadRes = await fetch(presignData.uploadUrl, {
+        method: "PUT",
+        headers: { "Content-Type": file.type || "application/pdf" },
+        body: file,
+      });
+
+      if (!uploadRes.ok) {
+        toast.error("Failed to upload PDF to AWS S3.");
+        return;
+      }
+
+      const sizeMb = (file.size / (1024 * 1024)).toFixed(2);
+      setSelectedFileName(file.name);
+      setSelectedFileSize(`${sizeMb} MB`);
+      setUploadedFileUrl(presignData.fileUrl);
+      toast.success("PDF uploaded to AWS S3!");
+    } catch {
+      toast.error("Network error during S3 upload.");
+    } finally {
+      setUploading(false);
     }
   };
 
@@ -52,14 +130,55 @@ export default function AddPdfPaperPage() {
     }
   };
 
-  const handleSave = (e: React.FormEvent) => {
+  const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
-    setToast(`Saved PDF Paper "${title || `${exam} ${post} ${year} ${shift}`}"!`);
-    setTimeout(() => setToast(null), 3500);
-    if (addAnother) {
-      setTitle("");
+    if (!title.trim()) {
+      toast.error("PDF Title is required.");
+      return;
+    }
+    setSaving(true);
+    try {
+      const res = await fetch("/api/superadmin/pdfs", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title: title.trim(),
+          exam,
+          post,
+          year,
+          shift,
+          type: pdfType,
+          size: selectedFileSize || "0 MB",
+          fileName: selectedFileName,
+          fileUrl: uploadedFileUrl,
+          status: activeVisible ? "Active" : "Inactive",
+          showInPyq,
+          showInStudy,
+          tags,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        toast.error(data.error || "Failed to save PDF.");
+        return;
+      }
+      toast.success(`Saved PDF Paper "${title}" to MongoDB!`);
+      if (addAnother) {
+        setTitle("");
+        setSelectedFileName("");
+        setSelectedFileSize("");
+        setUploadedFileUrl("");
+      } else {
+        router.push("/superadmin/pdfs");
+      }
+    } catch {
+      toast.error("Network error while saving PDF.");
+    } finally {
+      setSaving(false);
     }
   };
+
+  const filteredPosts = dbSubCategories.filter((s) => s.parentCategoryName === exam);
 
   return (
     <div className="flex min-h-screen bg-[#f4f6fb] text-slate-900">
@@ -76,12 +195,6 @@ export default function AddPdfPaperPage() {
         />
 
         <main className="flex-1 space-y-5 p-4 sm:p-6">
-          {toast && (
-            <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-xs font-semibold text-emerald-800 shadow-xs">
-              ✓ {toast}
-            </div>
-          )}
-
           {/* Breadcrumb */}
           <nav className="flex items-center gap-1.5 text-xs text-slate-500">
             <Link href="/superadmin/dashboard" className="hover:text-indigo-600">
@@ -105,7 +218,7 @@ export default function AddPdfPaperPage() {
                 Add PDF Paper
               </h1>
               <p className="text-xs text-slate-500 sm:text-sm">
-                Upload a new question paper (PYQ) with exam details, year, shift and access type.
+                Upload PDFs up to 1 GB directly to AWS S3 and save metadata to MongoDB.
               </p>
             </div>
           </div>
@@ -113,8 +226,7 @@ export default function AddPdfPaperPage() {
           <form onSubmit={handleSave} className="grid grid-cols-1 gap-5 xl:grid-cols-12">
             {/* Left 7 Columns */}
             <div className="space-y-5 xl:col-span-7">
-              {/* PDF Details */}
-              <section className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs text-xs">
+              <section className="rounded-2xl border border-slate-200/80 bg-white p-5 text-xs shadow-xs">
                 <div className="mb-4 flex items-center gap-2 text-sm font-bold text-slate-800">
                   <span className="text-indigo-600">📄</span>
                   <span>PDF Details</span>
@@ -142,28 +254,45 @@ export default function AddPdfPaperPage() {
                       </label>
                       <select
                         value={exam}
-                        onChange={(e) => setExam(e.target.value)}
+                        onChange={(e) => {
+                          const nextExam = e.target.value;
+                          setExam(nextExam);
+                          const matching = dbSubCategories.filter(
+                            (s) => s.parentCategoryName === nextExam
+                          );
+                          setPost(matching[0]?.name || "");
+                        }}
                         className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 outline-none focus:border-violet-500"
                       >
-                        <option>SSC</option>
-                        <option>RRB</option>
-                        <option>UPSC</option>
-                        <option>Banking</option>
+                        {dbCategories.length === 0 ? (
+                          <option value="">No categories in DB</option>
+                        ) : (
+                          dbCategories.map((c) => (
+                            <option key={c.id} value={c.name}>
+                              {c.name}
+                            </option>
+                          ))
+                        )}
                       </select>
                     </div>
                     <div>
                       <label className="mb-1 block font-semibold text-slate-700">
-                        Post <span className="text-red-500">*</span>
+                        Post / Sub Category <span className="text-red-500">*</span>
                       </label>
                       <select
                         value={post}
                         onChange={(e) => setPost(e.target.value)}
                         className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 outline-none focus:border-violet-500"
                       >
-                        <option>CGL</option>
-                        <option>CHSL</option>
-                        <option>MTS</option>
-                        <option>NTPC</option>
+                        {filteredPosts.length === 0 ? (
+                          <option value="">No sub-categories</option>
+                        ) : (
+                          filteredPosts.map((s) => (
+                            <option key={s.id} value={s.name}>
+                              {s.name}
+                            </option>
+                          ))
+                        )}
                       </select>
                     </div>
                     <div>
@@ -239,7 +368,7 @@ export default function AddPdfPaperPage() {
               </section>
 
               {/* Additional Settings */}
-              <section className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs text-xs">
+              <section className="rounded-2xl border border-slate-200/80 bg-white p-5 text-xs shadow-xs">
                 <div className="mb-4 flex items-center gap-2 text-sm font-bold text-slate-800">
                   <span className="text-violet-600">⚙️</span>
                   <span>Additional Settings</span>
@@ -263,8 +392,7 @@ export default function AddPdfPaperPage() {
                         />
                       </button>
                       <span className="font-semibold text-slate-800">
-                        Active{" "}
-                        <span className="font-normal text-slate-500">(Visible to Users)</span>
+                        Active <span className="font-normal text-slate-500">(Visible to Users)</span>
                       </span>
                     </label>
                   </div>
@@ -303,7 +431,7 @@ export default function AddPdfPaperPage() {
                     value={tagInput}
                     onChange={(e) => setTagInput(e.target.value)}
                     onKeyDown={handleAddTag}
-                    placeholder="Add tags (press Enter, e.g. SSC, CGL, 2024)"
+                    placeholder="Add tags (press Enter)"
                     className="w-full rounded-xl border border-slate-200 px-3.5 py-2 outline-none focus:border-violet-500"
                   />
                   <div className="mt-2.5 flex flex-wrap gap-2">
@@ -316,7 +444,6 @@ export default function AddPdfPaperPage() {
                         <button
                           type="button"
                           onClick={() => setTags((prev) => prev.filter((t) => t !== tag))}
-                          className="hover:text-violet-950"
                         >
                           ×
                         </button>
@@ -333,7 +460,7 @@ export default function AddPdfPaperPage() {
               <section className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs">
                 <div className="mb-3 flex items-center gap-2 text-sm font-bold text-slate-800">
                   <span className="text-indigo-600">📤</span>
-                  <span>Upload PDF</span>
+                  <span>Upload PDF (Up to 1 GB)</span>
                 </div>
 
                 <label className="flex cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-indigo-200 bg-indigo-50/30 p-6 text-center transition hover:bg-indigo-50/60">
@@ -341,23 +468,22 @@ export default function AddPdfPaperPage() {
                     ☁️
                   </div>
                   <p className="text-xs font-bold text-slate-800">
-                    Drag &amp; drop PDF here or click to upload
+                    {uploading ? "Uploading to AWS S3..." : "Drag & drop PDF here or click to upload"}
                   </p>
                   <p className="mt-0.5 text-[11px] text-slate-500">
-                    Supported format: PDF | Max size: 50 MB
+                    Supported format: PDF | Max size: 1 GB
                   </p>
                   <span className="mt-3 rounded-xl bg-gradient-to-r from-[#4f46e5] to-[#6366f1] px-4 py-2 text-xs font-semibold text-white shadow-sm">
-                    📤 Choose PDF File
+                    📤 {uploading ? "Uploading..." : "Choose PDF File"}
                   </span>
                   <input
                     type="file"
-                    accept=".pdf"
+                    accept=".pdf,application/pdf"
+                    disabled={uploading}
                     className="hidden"
                     onChange={(e) => {
                       const file = e.target.files?.[0];
-                      if (file) {
-                        setSelectedFileName(`${file.name} (${(file.size / (1024 * 1024)).toFixed(1)} MB)`);
-                      }
+                      if (file) handleFileUpload(file);
                     }}
                   />
                 </label>
@@ -370,27 +496,34 @@ export default function AddPdfPaperPage() {
                     <span className="text-indigo-600">📄</span>
                     <span>PDF Preview</span>
                   </div>
-                  <span className="truncate rounded-full bg-emerald-100 px-2.5 py-0.5 text-[10px] font-semibold text-emerald-700">
-                    ✓ {selectedFileName}
-                  </span>
+                  {selectedFileName && (
+                    <span className="truncate rounded-full bg-emerald-100 px-2.5 py-0.5 text-[10px] font-semibold text-emerald-700">
+                      ✓ {selectedFileName} ({selectedFileSize})
+                    </span>
+                  )}
                 </div>
 
                 <div className="overflow-hidden rounded-xl border border-slate-200 bg-slate-800 text-white">
-                  <div className="flex items-center justify-between bg-slate-900 px-3 py-2 text-[11px]">
-                    <span>☰ &nbsp; 1 / 28</span>
-                    <span>− + 100% ⌄ ⛶</span>
-                  </div>
                   <div className="bg-white p-6 text-center text-slate-800">
                     <div className="text-2xl">🏛️</div>
                     <h3 className="mt-2 text-base font-extrabold">
-                      {title || `${exam} ${post} ${year} Question Paper`}
+                      {title || `${exam || "Exam"} ${post || ""} ${year} Question Paper`}
                     </h3>
                     <span className="mt-1.5 inline-block rounded bg-red-700 px-3 py-0.5 text-xs font-bold text-white">
                       {shift}
                     </span>
-                    <p className="mt-3 text-xs font-semibold text-slate-600">
-                      General Intelligence &amp; Reasoning
-                    </p>
+                    {uploadedFileUrl && (
+                      <p className="mt-3">
+                        <a
+                          href={uploadedFileUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="text-xs font-semibold text-indigo-600 underline"
+                        >
+                          Open Uploaded PDF ↗
+                        </a>
+                      </p>
+                    )}
                   </div>
                 </div>
               </section>
@@ -417,9 +550,10 @@ export default function AddPdfPaperPage() {
                 </Link>
                 <button
                   type="submit"
-                  className="rounded-xl bg-gradient-to-r from-[#4f46e5] to-[#6366f1] px-5 py-2.5 text-xs font-semibold text-white shadow-md shadow-indigo-500/25 hover:brightness-105"
+                  disabled={saving || uploading}
+                  className="rounded-xl bg-gradient-to-r from-[#4f46e5] to-[#6366f1] px-5 py-2.5 text-xs font-semibold text-white shadow-md shadow-indigo-500/25 hover:brightness-105 disabled:opacity-60"
                 >
-                  💾 Save PDF Paper
+                  💾 {saving ? "Saving..." : "Save PDF Paper"}
                 </button>
               </div>
             </div>

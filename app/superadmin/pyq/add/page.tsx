@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { toast } from "react-toastify";
 import Sidebar from "@/components/superadmin/layout/Sidebar";
 import Topbar from "@/components/superadmin/layout/Topbar";
 
@@ -37,24 +38,29 @@ export default function AddPyqQuestionPage() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
 
+  const [dbCategories, setDbCategories] = useState<{ id: string; name: string }[]>([]);
+  const [dbSubCategories, setDbSubCategories] = useState<
+    { id: string; name: string; parentCategoryName: string }[]
+  >([]);
+
   // Question Details
-  const [exam, setExam] = useState("SSC");
-  const [post, setPost] = useState("CGL");
+  const [exam, setExam] = useState("");
+  const [post, setPost] = useState("");
   const [year, setYear] = useState("2024");
   const [shift, setShift] = useState("Shift-1");
 
   // Question
-  const [questionEn, setQuestionEn] = useState("The capital of Madhya Pradesh is?");
-  const [questionHi, setQuestionHi] = useState("मध्य प्रदेश की राजधानी क्या है?");
+  const [questionEn, setQuestionEn] = useState("");
+  const [questionHi, setQuestionHi] = useState("");
 
   // Options
-  const [optionsEn, setOptionsEn] = useState(["Bhopal", "Indore", "Gwalior", "Jabalpur"]);
-  const [optionsHi, setOptionsHi] = useState(["भोपाल", "इंदौर", "ग्वालियर", "जबलपुर"]);
+  const [optionsEn, setOptionsEn] = useState(["", "", "", ""]);
+  const [optionsHi, setOptionsHi] = useState(["", "", "", ""]);
 
   // Correct Answer & Explanation
   const [correctAnswer, setCorrectAnswer] = useState<"A" | "B" | "C" | "D">("A");
-  const [explanationEn, setExplanationEn] = useState("Bhopal is the capital of Madhya Pradesh.");
-  const [explanationHi, setExplanationHi] = useState("भोपाल, मध्य प्रदेश की राजधानी है।");
+  const [explanationEn, setExplanationEn] = useState("");
+  const [explanationHi, setExplanationHi] = useState("");
 
   // Question Settings
   const [marks, setMarks] = useState("1.00");
@@ -62,14 +68,33 @@ export default function AddPyqQuestionPage() {
   const [activeVisible, setActiveVisible] = useState(true);
   const [addToBank, setAddToBank] = useState(true);
   const [addAnother, setAddAnother] = useState(true);
-
-  const [toast, setToast] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     const isAuthed = sessionStorage.getItem("superadmin_auth");
     if (!isAuthed) {
       router.replace("/superadmin/login");
+      return;
     }
+
+    Promise.all([
+      fetch("/api/superadmin/categories").then((r) => r.json()),
+      fetch("/api/superadmin/subcategories").then((r) => r.json()),
+    ])
+      .then(([catData, subData]) => {
+        const cats = catData.categories || [];
+        const subs = subData.subCategories || [];
+        setDbCategories(cats);
+        setDbSubCategories(subs);
+        if (cats.length > 0) {
+          setExam(cats[0].name);
+          const matching = subs.filter(
+            (s: { parentCategoryName: string }) => s.parentCategoryName === cats[0].name
+          );
+          setPost(matching[0]?.name || "");
+        }
+      })
+      .catch(() => toast.error("Failed to load categories."));
   }, [router]);
 
   const handleToggleSidebar = () => {
@@ -80,21 +105,60 @@ export default function AddPyqQuestionPage() {
     }
   };
 
-  const handleSave = (e: React.FormEvent) => {
+  const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!questionEn.trim()) return;
-    setToast(`Saved PYQ question for ${exam} ${post} (${year} - ${shift})!`);
-    setTimeout(() => setToast(null), 3500);
+    if (!questionEn.trim()) {
+      toast.error("Question (English) is required.");
+      return;
+    }
+    setSaving(true);
+    try {
+      const res = await fetch("/api/superadmin/pyq", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          questionEn: questionEn.trim(),
+          questionHi: questionHi.trim(),
+          exam,
+          post,
+          year,
+          shift,
+          optionsEn,
+          optionsHi,
+          correctAnswer,
+          marks: Number(marks) || 1,
+          negMarks: `-${negativeMarks || "0.25"}`,
+          explanationEn,
+          explanationHi,
+          status: activeVisible ? "Active" : "Inactive",
+          addToBank,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        toast.error(data.error || "Failed to save PYQ.");
+        return;
+      }
+      toast.success(`Saved PYQ question for ${exam} ${post} (${year} - ${shift})!`);
 
-    if (addAnother) {
-      setQuestionEn("");
-      setQuestionHi("");
-      setOptionsEn(["", "", "", ""]);
-      setOptionsHi(["", "", "", ""]);
-      setExplanationEn("");
-      setExplanationHi("");
+      if (addAnother) {
+        setQuestionEn("");
+        setQuestionHi("");
+        setOptionsEn(["", "", "", ""]);
+        setOptionsHi(["", "", "", ""]);
+        setExplanationEn("");
+        setExplanationHi("");
+      } else {
+        router.push("/superadmin/pyq");
+      }
+    } catch {
+      toast.error("Network error while saving PYQ.");
+    } finally {
+      setSaving(false);
     }
   };
+
+  const filteredPosts = dbSubCategories.filter((s) => s.parentCategoryName === exam);
 
   return (
     <div className="flex min-h-screen bg-[#f4f6fb] text-slate-900">
@@ -111,12 +175,6 @@ export default function AddPyqQuestionPage() {
         />
 
         <main className="flex-1 space-y-5 p-4 sm:p-6">
-          {toast && (
-            <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-xs font-semibold text-emerald-800 shadow-xs">
-              ✓ {toast}
-            </div>
-          )}
-
           {/* Breadcrumb */}
           <nav className="flex items-center gap-1.5 text-xs text-slate-500">
             <Link href="/superadmin/dashboard" className="hover:text-indigo-600">
@@ -132,7 +190,7 @@ export default function AddPyqQuestionPage() {
 
           {/* Header */}
           <div className="flex items-start gap-3">
-            <div className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-violet-50 text-violet-600 font-bold text-lg">
+            <div className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-violet-50 text-lg font-bold text-violet-600">
               ?
             </div>
             <div>
@@ -140,7 +198,7 @@ export default function AddPyqQuestionPage() {
                 Add PYQ Question
               </h1>
               <p className="text-xs text-slate-500 sm:text-sm">
-                Add a new Previous Year Question (PYQ) with bilingual support, options, answer and explanation.
+                Add a new Previous Year Question (PYQ) to MongoDB with bilingual support.
               </p>
             </div>
           </div>
@@ -155,35 +213,52 @@ export default function AddPyqQuestionPage() {
                   <span>Question Details</span>
                 </div>
 
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-4 text-xs">
+                <div className="grid grid-cols-1 gap-3 text-xs sm:grid-cols-4">
                   <div>
                     <label className="mb-1 block font-semibold text-slate-700">
                       Exam / Category <span className="text-red-500">*</span>
                     </label>
                     <select
                       value={exam}
-                      onChange={(e) => setExam(e.target.value)}
+                      onChange={(e) => {
+                        const nextExam = e.target.value;
+                        setExam(nextExam);
+                        const matching = dbSubCategories.filter(
+                          (s) => s.parentCategoryName === nextExam
+                        );
+                        setPost(matching[0]?.name || "");
+                      }}
                       className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 outline-none focus:border-violet-500"
                     >
-                      <option>SSC</option>
-                      <option>RRB</option>
-                      <option>UPSC</option>
-                      <option>Banking</option>
+                      {dbCategories.length === 0 ? (
+                        <option value="">No categories in DB</option>
+                      ) : (
+                        dbCategories.map((c) => (
+                          <option key={c.id} value={c.name}>
+                            {c.name}
+                          </option>
+                        ))
+                      )}
                     </select>
                   </div>
                   <div>
                     <label className="mb-1 block font-semibold text-slate-700">
-                      Post <span className="text-red-500">*</span>
+                      Post / Sub Category <span className="text-red-500">*</span>
                     </label>
                     <select
                       value={post}
                       onChange={(e) => setPost(e.target.value)}
                       className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 outline-none focus:border-violet-500"
                     >
-                      <option>CGL</option>
-                      <option>CHSL</option>
-                      <option>MTS</option>
-                      <option>NTPC</option>
+                      {filteredPosts.length === 0 ? (
+                        <option value="">No sub-categories</option>
+                      ) : (
+                        filteredPosts.map((s) => (
+                          <option key={s.id} value={s.name}>
+                            {s.name}
+                          </option>
+                        ))
+                      )}
                     </select>
                   </div>
                   <div>
@@ -227,7 +302,7 @@ export default function AddPyqQuestionPage() {
                   </span>
                 </div>
 
-                <div className="grid grid-cols-1 gap-4 md:grid-cols-2 text-xs">
+                <div className="grid grid-cols-1 gap-4 text-xs md:grid-cols-2">
                   <div>
                     <span className="mb-1.5 inline-block rounded-md bg-indigo-50 px-2.5 py-1 text-[11px] font-semibold text-indigo-700">
                       A English
@@ -267,7 +342,10 @@ export default function AddPyqQuestionPage() {
 
                 <div className="space-y-2.5 text-xs">
                   {(["A", "B", "C", "D"] as const).map((lbl, idx) => (
-                    <div key={lbl} className="grid grid-cols-1 gap-2.5 sm:grid-cols-12 sm:items-center">
+                    <div
+                      key={lbl}
+                      className="grid grid-cols-1 gap-2.5 sm:grid-cols-12 sm:items-center"
+                    >
                       <div className="flex items-center gap-2 sm:col-span-6">
                         <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-indigo-50 font-bold text-indigo-700">
                           {lbl}
@@ -305,7 +383,7 @@ export default function AddPyqQuestionPage() {
 
               {/* Correct Answer & Explanation */}
               <div className="grid grid-cols-1 gap-4 md:grid-cols-12">
-                <section className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs md:col-span-4 text-xs">
+                <section className="rounded-2xl border border-slate-200/80 bg-white p-5 text-xs shadow-xs md:col-span-4">
                   <div className="mb-3 flex items-center gap-2 text-sm font-bold text-slate-800">
                     <span className="text-violet-600">☑</span>
                     <span>
@@ -328,7 +406,7 @@ export default function AddPyqQuestionPage() {
                   </select>
                 </section>
 
-                <section className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs md:col-span-8 text-xs">
+                <section className="rounded-2xl border border-slate-200/80 bg-white p-5 text-xs shadow-xs md:col-span-8">
                   <div className="mb-3 flex items-center gap-2 text-sm font-bold text-slate-800">
                     <span className="text-indigo-600">📖</span>
                     <span>
@@ -365,8 +443,7 @@ export default function AddPyqQuestionPage() {
 
             {/* Right 4 Columns */}
             <div className="space-y-4 xl:col-span-4">
-              {/* Question Settings */}
-              <section className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs text-xs">
+              <section className="rounded-2xl border border-slate-200/80 bg-white p-5 text-xs shadow-xs">
                 <div className="mb-4 flex items-center gap-2 text-sm font-bold text-slate-800">
                   <span className="text-violet-600">⚙️</span>
                   <span>Question Settings</span>
@@ -412,7 +489,6 @@ export default function AddPyqQuestionPage() {
                 </div>
               </section>
 
-              {/* Note */}
               <section className="rounded-2xl border border-indigo-200/80 bg-[#f4f2ff] p-5 text-xs">
                 <div className="mb-2.5 flex items-center gap-2 text-sm font-bold text-slate-800">
                   <span className="text-indigo-600">ⓘ</span>
@@ -449,9 +525,10 @@ export default function AddPyqQuestionPage() {
                 </Link>
                 <button
                   type="submit"
-                  className="rounded-xl bg-gradient-to-r from-[#4f46e5] to-[#6366f1] px-5 py-2.5 text-xs font-semibold text-white shadow-md shadow-indigo-500/25 hover:brightness-105"
+                  disabled={saving}
+                  className="rounded-xl bg-gradient-to-r from-[#4f46e5] to-[#6366f1] px-5 py-2.5 text-xs font-semibold text-white shadow-md shadow-indigo-500/25 hover:brightness-105 disabled:opacity-60"
                 >
-                  💾 Save Question
+                  💾 {saving ? "Saving..." : "Save Question"}
                 </button>
               </div>
             </div>

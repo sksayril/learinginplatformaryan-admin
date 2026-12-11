@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { toast } from "react-toastify";
 import Sidebar from "@/components/superadmin/layout/Sidebar";
 import Topbar from "@/components/superadmin/layout/Topbar";
 
@@ -72,13 +73,38 @@ export default function MockTestSettingsPage() {
   const [makeFreeByDefault, setMakeFreeByDefault] = useState(false);
   const [subscriptionPlan, setSubscriptionPlan] = useState("1 Month – ₹99");
 
-  const [toast, setToast] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     const isAuthed = sessionStorage.getItem("superadmin_auth");
     if (!isAuthed) {
       router.replace("/superadmin/login");
+      return;
     }
+    fetch("/api/superadmin/mock-tests/settings")
+      .then((res) => res.json())
+      .then((data) => {
+        if (data.settings) {
+          const s = data.settings;
+          setTotalQuestions(s.totalQuestions ?? "100");
+          setExamDuration(s.examDuration ?? "60 Minutes");
+          setTotalMarks(s.totalMarks ?? "100");
+          setNegativeMarking(s.negativeMarking ?? "0.25");
+          setPassingMarks(s.passingMarks ?? "40");
+          setMarksPerQuestion(s.marksPerQuestion ?? "1");
+          setQuestionShuffle(s.questionShuffle ?? true);
+          setOptionShuffle(s.optionShuffle ?? true);
+          setShowCorrectAnswer(s.showCorrectAnswer ?? true);
+          setShowExplanation(s.showExplanation ?? true);
+          setAllowReview(s.allowReview ?? true);
+          setInstructions(s.instructions ?? DEFAULT_INSTRUCTIONS);
+          setAutoPublish(s.autoPublish ?? false);
+          setDefaultStatus(s.defaultStatus ?? "Published");
+          setMakeFreeByDefault(s.makeFreeByDefault ?? false);
+          setSubscriptionPlan(s.subscriptionPlan ?? "1 Month – ₹99");
+        }
+      })
+      .catch(() => {});
   }, [router]);
 
   const handleToggleSidebar = () => {
@@ -89,12 +115,7 @@ export default function MockTestSettingsPage() {
     }
   };
 
-  const showToast = (msg: string) => {
-    setToast(msg);
-    setTimeout(() => setToast(null), 3000);
-  };
-
-  const handleReset = () => {
+  const handleReset = async () => {
     setTotalQuestions("100");
     setExamDuration("60 Minutes");
     setTotalMarks("100");
@@ -111,11 +132,44 @@ export default function MockTestSettingsPage() {
     setDefaultStatus("Published");
     setMakeFreeByDefault(false);
     setSubscriptionPlan("1 Month – ₹99");
-    showToast("Settings reset to default values.");
+    toast.info("Settings reset to default values. Click Save Settings to persist.");
   };
 
-  const handleSave = () => {
-    showToast("Mock Test Settings saved successfully!");
+  const handleSave = async () => {
+    setSaving(true);
+    try {
+      const res = await fetch("/api/superadmin/mock-tests/settings", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          totalQuestions,
+          examDuration,
+          totalMarks,
+          negativeMarking,
+          passingMarks,
+          marksPerQuestion,
+          questionShuffle,
+          optionShuffle,
+          showCorrectAnswer,
+          showExplanation,
+          allowReview,
+          instructions,
+          autoPublish,
+          defaultStatus,
+          makeFreeByDefault,
+          subscriptionPlan,
+        }),
+      });
+      if (!res.ok) {
+        toast.error("Failed to save settings.");
+        return;
+      }
+      toast.success("Mock Test Settings saved to MongoDB!");
+    } catch {
+      toast.error("Network error while saving settings.");
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -133,11 +187,6 @@ export default function MockTestSettingsPage() {
         />
 
         <main className="flex-1 space-y-5 p-4 sm:p-6">
-          {toast && (
-            <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-xs font-semibold text-emerald-800 shadow-xs">
-              ✓ {toast}
-            </div>
-          )}
 
           {/* Breadcrumb */}
           <nav className="flex items-center gap-1.5 text-xs text-slate-500">
@@ -506,10 +555,11 @@ export default function MockTestSettingsPage() {
               </button>
               <button
                 type="button"
+                disabled={saving}
                 onClick={handleSave}
-                className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-[#4f46e5] to-[#6366f1] px-5 py-2.5 text-xs font-semibold text-white shadow-md shadow-indigo-500/25 transition hover:brightness-105"
+                className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-[#4f46e5] to-[#6366f1] px-5 py-2.5 text-xs font-semibold text-white shadow-md shadow-indigo-500/25 transition hover:brightness-105 disabled:opacity-60"
               >
-                💾 Save Settings
+                💾 {saving ? "Saving..." : "Save Settings"}
               </button>
             </div>
           </div>
