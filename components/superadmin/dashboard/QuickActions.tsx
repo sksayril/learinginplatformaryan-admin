@@ -78,6 +78,10 @@ export default function QuickActions() {
       router.push("/superadmin/categories?action=add");
       return;
     }
+    if (label === "Create Mock Test") {
+      router.push("/superadmin/mock-tests/create");
+      return;
+    }
     setActiveAction(label);
   };
 

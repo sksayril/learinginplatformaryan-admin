@@ -31,7 +31,7 @@ const MENU_GROUPS: MenuGroup[] = [
   {
     id: "mocktest",
     label: "Mock Test",
-    items: ["Manage Mock Tests", "Mock Test Settings"],
+    items: ["Manage Mock Tests", "Create Mock Test", "Mock Test Settings"],
     icon: (
       <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
         <path strokeLinecap="round" strokeLinejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
@@ -51,7 +51,7 @@ const MENU_GROUPS: MenuGroup[] = [
   {
     id: "pdf",
     label: "PDF Management",
-    items: ["Manage PDF Papers"],
+    items: ["Add PDF Paper", "Manage PDF Papers"],
     icon: (
       <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
         <path strokeLinecap="round" strokeLinejoin="round" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z" />
@@ -61,7 +61,7 @@ const MENU_GROUPS: MenuGroup[] = [
   {
     id: "subscription",
     label: "Subscription",
-    items: ["Subscription Plans", "Transactions", "Auto Payment (Webhook)"],
+    items: ["Subscription Plans", "Transactions", "Transaction Settings"],
     icon: (
       <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
         <path strokeLinecap="round" strokeLinejoin="round" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
@@ -108,6 +108,21 @@ export default function Sidebar({
   const pathname = usePathname();
   const isDashboard = pathname === "/superadmin/dashboard";
   const isCategories = pathname?.startsWith("/superadmin/categories");
+  const isManageMockTests = pathname === "/superadmin/mock-tests";
+  const isCreateMockTest = pathname === "/superadmin/mock-tests/create";
+  const isMockTestSettings = pathname === "/superadmin/mock-tests/settings";
+  const isAddPyq = pathname === "/superadmin/pyq/add";
+  const isPyq = pathname === "/superadmin/pyq";
+  const isAddPdf = pathname === "/superadmin/pdfs/add";
+  const isPdfs = pathname === "/superadmin/pdfs";
+  const isSubPlans = pathname === "/superadmin/subscription/plans";
+  const isSubTxns = pathname === "/superadmin/subscription/transactions";
+  const isTxnSettings = pathname === "/superadmin/subscription/settings";
+  const isNotifications = pathname === "/superadmin/notifications";
+  const isAnnouncements = pathname === "/superadmin/notifications/announcements";
+  const isAllUsers = pathname === "/superadmin/users";
+  const isSubAdminRoles = pathname?.startsWith("/superadmin/users/roles");
+  const isSubAdminUsers = pathname?.startsWith("/superadmin/users/sub-admins");
 
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({
     category: true,
@@ -205,9 +220,51 @@ export default function Sidebar({
                     const href =
                       item === "Categories" || item === "Sub Categories"
                         ? "/superadmin/categories"
+                        : item === "Manage Mock Tests"
+                        ? "/superadmin/mock-tests"
+                        : item === "Create Mock Test"
+                        ? "/superadmin/mock-tests/create"
+                        : item === "Mock Test Settings"
+                        ? "/superadmin/mock-tests/settings"
+                        : item === "Add PYQ Question"
+                        ? "/superadmin/pyq/add"
+                        : item === "Manage PYQ Questions"
+                        ? "/superadmin/pyq"
+                        : item === "Add PDF Paper"
+                        ? "/superadmin/pdfs/add"
+                        : item === "Manage PDF Papers"
+                        ? "/superadmin/pdfs"
+                        : item === "Subscription Plans"
+                        ? "/superadmin/subscription/plans"
+                        : item === "Transactions"
+                        ? "/superadmin/subscription/transactions"
+                        : item === "Transaction Settings"
+                        ? "/superadmin/subscription/settings"
+                        : item === "Push Notification"
+                        ? "/superadmin/notifications"
+                        : item === "Announcements"
+                        ? "/superadmin/notifications/announcements"
+                        : item === "All Users"
+                        ? "/superadmin/users"
+                        : item === "Sub-admin (Roles)"
+                        ? "/superadmin/users/roles"
                         : null;
                     const isItemActive =
-                      isCategories && item === "Categories";
+                      (isCategories && item === "Categories") ||
+                      (isManageMockTests && item === "Manage Mock Tests") ||
+                      (isCreateMockTest && item === "Create Mock Test") ||
+                      (isMockTestSettings && item === "Mock Test Settings") ||
+                      (isAddPyq && item === "Add PYQ Question") ||
+                      (isPyq && item === "Manage PYQ Questions") ||
+                      (isAddPdf && item === "Add PDF Paper") ||
+                      (isPdfs && item === "Manage PDF Papers") ||
+                      (isSubPlans && item === "Subscription Plans") ||
+                      (isSubTxns && item === "Transactions") ||
+                      (isTxnSettings && item === "Transaction Settings") ||
+                      (isNotifications && item === "Push Notification") ||
+                      (isAnnouncements && item === "Announcements") ||
+                      (isAllUsers && item === "All Users") ||
+                      ((isSubAdminRoles || isSubAdminUsers) && item === "Sub-admin (Roles)");
 
                     return (
                       <li key={item}>
