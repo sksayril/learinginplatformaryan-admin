@@ -196,71 +196,58 @@ export default function Sidebar({
 
       {/* Navigation */}
       <nav className="flex-1 space-y-1.5 overflow-y-auto px-3 pb-6">
-        {/* Dashboard Item */}
-        <Link
-          href="/superadmin/dashboard"
-          onClick={onCloseMobile}
-          className={`flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-semibold transition ${
-            isDashboard
-              ? "bg-gradient-to-r from-[#4f46e5] to-[#6366f1] text-white shadow-md shadow-indigo-600/30"
-              : "text-slate-300 hover:bg-white/5 hover:text-white"
-          }`}
-        >
-          <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-            <path strokeLinecap="round" strokeLinejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
-          </svg>
-          Dashboard
-        </Link>
+        {/* Dashboard Item (shown only if Super Admin or has Dashboard & Reports view permission) */}
+        {(!isSubAdmin || !permissions || !!permissions["Dashboard & Reports"]?.view) && (
+          <Link
+            href="/superadmin/dashboard"
+            onClick={onCloseMobile}
+            className={`flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-semibold transition ${
+              isDashboard
+                ? "bg-gradient-to-r from-[#4f46e5] to-[#6366f1] text-white shadow-md shadow-indigo-600/30"
+                : "text-slate-300 hover:bg-white/5 hover:text-white"
+            }`}
+          >
+            <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+              <path strokeLinecap="round" strokeLinejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
+            </svg>
+            Dashboard
+          </Link>
+        )}
 
-        {/* Menu Groups */}
-        {MENU_GROUPS.map((group) => {
+        {/* Menu Groups (only render groups the user has permission to view) */}
+        {MENU_GROUPS.filter((group) => hasAccess(group.id)).map((group) => {
           const isOpen = !!openGroups[group.id];
           const hasItems = group.items && group.items.length > 0;
-          const allowed = hasAccess(group.id);
 
           return (
             <div key={group.id} className="pt-1">
               <button
                 type="button"
                 onClick={() => {
-                  if (!allowed) {
-                    toast.error("You do not have permission to access this feature.");
-                    return;
-                  }
                   if (hasItems) toggleGroup(group.id);
                 }}
-                className={`flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-[13px] font-semibold transition ${
-                  allowed
-                    ? "text-slate-200 hover:bg-white/5"
-                    : "cursor-not-allowed text-slate-500 opacity-75 hover:bg-white/5"
-                }`}
+                className="flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-[13px] font-semibold text-slate-200 transition hover:bg-white/5"
               >
                 <span className="flex items-center gap-2.5">
                   <span className="text-slate-400">{group.icon}</span>
                   {group.label}
                 </span>
-                {!allowed ? (
-                  <span className="text-xs" title="Locked">
-                    🔒
-                  </span>
-                ) : (
-                  hasItems && (
-                    <svg
-                      className={`h-3.5 w-3.5 text-slate-400 transition-transform ${
-                        isOpen ? "rotate-0" : "-rotate-90"
-                      }`}
-                      fill="none"
-                      viewBox="0 0 24 24"
-                      stroke="currentColor"
-                      strokeWidth={2}
-                    >
-                      <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
-                    </svg>
-                  )
+                {hasItems && (
+                  <svg
+                    className={`h-3.5 w-3.5 text-slate-400 transition-transform ${
+                      isOpen ? "rotate-0" : "-rotate-90"
+                    }`}
+                    fill="none"
+                    viewBox="0 0 24 24"
+                    stroke="currentColor"
+                    strokeWidth={2}
+                  >
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
+                  </svg>
                 )}
               </button>
 
-              {allowed && hasItems && isOpen && (
+              {hasItems && isOpen && (
                 <ul className="mt-0.5 space-y-0.5 pl-9 pr-2">
                   {group.items!.map((item) => {
                     const href =
