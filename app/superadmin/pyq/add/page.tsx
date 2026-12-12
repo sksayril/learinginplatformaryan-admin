@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "react-toastify";
+import { translateEnToHi, YEARS_2000_TO_2030 } from "@/lib/translate";
 import Sidebar from "@/components/superadmin/layout/Sidebar";
 import Topbar from "@/components/superadmin/layout/Topbar";
 
@@ -270,10 +271,11 @@ export default function AddPyqQuestionPage() {
                       onChange={(e) => setYear(e.target.value)}
                       className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 outline-none focus:border-violet-500"
                     >
-                      <option>2024</option>
-                      <option>2023</option>
-                      <option>2022</option>
-                      <option>2021</option>
+                      {YEARS_2000_TO_2030.map((y) => (
+                        <option key={y} value={y}>
+                          {y}
+                        </option>
+                      ))}
                     </select>
                   </div>
                   <div>
@@ -312,7 +314,13 @@ export default function AddPyqQuestionPage() {
                       required
                       value={questionEn}
                       onChange={(e) => setQuestionEn(e.target.value)}
-                      placeholder="Enter question in English..."
+                      onBlur={async (e) => {
+                        if (e.target.value.trim() && !questionHi.trim()) {
+                          const hi = await translateEnToHi(e.target.value);
+                          if (hi) setQuestionHi(hi);
+                        }
+                      }}
+                      placeholder="Enter question in English (auto-translates to Hindi)..."
                       className="w-full rounded-xl border border-slate-200 p-3 outline-none focus:border-violet-500"
                     />
                   </div>
@@ -358,6 +366,18 @@ export default function AddPyqQuestionPage() {
                             const next = [...optionsEn];
                             next[idx] = e.target.value;
                             setOptionsEn(next);
+                          }}
+                          onBlur={async (e) => {
+                            if (e.target.value.trim() && !optionsHi[idx]?.trim()) {
+                              const hi = await translateEnToHi(e.target.value);
+                              if (hi) {
+                                setOptionsHi((prev) => {
+                                  const next = [...prev];
+                                  next[idx] = hi;
+                                  return next;
+                                });
+                              }
+                            }
                           }}
                           placeholder={`Option ${lbl} (English)`}
                           className="w-full rounded-xl border border-slate-200 px-3 py-2 outline-none focus:border-violet-500"

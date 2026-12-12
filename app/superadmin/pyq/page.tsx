@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "react-toastify";
+import { translateEnToHi, YEARS_2000_TO_2030 } from "@/lib/translate";
 import Sidebar from "@/components/superadmin/layout/Sidebar";
 import Topbar from "@/components/superadmin/layout/Topbar";
 
@@ -596,10 +597,11 @@ export default function PyqManagementPage() {
                           onChange={(e) => setFormYear(e.target.value)}
                           className="w-full rounded-xl border border-slate-200 px-2.5 py-2 outline-none focus:border-indigo-500"
                         >
-                          <option>2024</option>
-                          <option>2023</option>
-                          <option>2022</option>
-                          <option>2021</option>
+                          {YEARS_2000_TO_2030.map((y) => (
+                            <option key={y} value={y}>
+                              {y}
+                            </option>
+                          ))}
                         </select>
                       </div>
                       <div>
@@ -647,6 +649,12 @@ export default function PyqManagementPage() {
                         onChange={(e) =>
                           langTab === "en" ? setFormQEn(e.target.value) : setFormQHi(e.target.value)
                         }
+                        onBlur={async (e) => {
+                          if (langTab === "en" && e.target.value.trim() && !formQHi.trim()) {
+                            const hi = await translateEnToHi(e.target.value);
+                            if (hi) setFormQHi(hi);
+                          }
+                        }}
                         className="w-full rounded-xl border border-slate-200 p-2.5 outline-none focus:border-indigo-500"
                       />
                     </div>

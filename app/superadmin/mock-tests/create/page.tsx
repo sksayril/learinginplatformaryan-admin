@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "react-toastify";
+import { translateEnToHi, YEARS_2000_TO_2030 } from "@/lib/translate";
 import Sidebar from "@/components/superadmin/layout/Sidebar";
 import Topbar from "@/components/superadmin/layout/Topbar";
 
@@ -485,9 +486,11 @@ export default function CreateMockTestPage() {
                       onChange={(e) => setYear(e.target.value)}
                       className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-800 outline-none focus:border-indigo-500"
                     >
-                      <option value="2024">2024</option>
-                      <option value="2023">2023</option>
-                      <option value="2022">2022</option>
+                      {YEARS_2000_TO_2030.map((y) => (
+                        <option key={y} value={y}>
+                          {y}
+                        </option>
+                      ))}
                     </select>
                   </div>
 
@@ -538,44 +541,61 @@ export default function CreateMockTestPage() {
                   <div className="flex items-center gap-2">
                     <span className="text-blue-600">❓</span>
                     <h2 className="text-sm font-bold text-slate-800">Add Questions</h2>
+                    <span className="rounded-full bg-indigo-100 px-2.5 py-0.5 text-[11px] font-bold text-indigo-700">
+                      Total Added: {questions.length}
+                    </span>
                   </div>
 
                   <div className="flex items-center gap-2.5">
-                    <div className="relative">
-                      <button
-                        type="button"
-                        onClick={() => setBulkOpen((prev) => !prev)}
-                        className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-                      >
-                        Bulk Actions ⌄
-                      </button>
-                      {bulkOpen && (
-                        <div className="absolute right-0 z-20 mt-1.5 w-44 rounded-xl border border-slate-200 bg-white p-1.5 text-xs shadow-lg">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setBulkOpen(false);
-                              toast.info("CSV/Excel import modal ready.");
-                            }}
-                            className="block w-full rounded-lg px-3 py-1.5 text-left font-medium text-slate-700 hover:bg-slate-50"
-                          >
-                            Import from CSV/Excel
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              const allExpanded: Record<number, boolean> = {};
-                              questions.forEach((q) => (allExpanded[q.id] = true));
-                              setExpandedIds(allExpanded);
-                              setBulkOpen(false);
-                            }}
-                            className="block w-full rounded-lg px-3 py-1.5 text-left font-medium text-slate-700 hover:bg-slate-50"
-                          >
-                            Expand All Questions
-                          </button>
-                        </div>
-                      )}
-                    </div>
+                    <label className="cursor-pointer rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50">
+                      📤 Bulk Import CSV
+                      <input
+                        type="file"
+                        accept=".csv"
+                        className="hidden"
+                        onChange={async (e) => {
+                          const file = e.target.files?.[0];
+                          if (!file) return;
+                          const text = await file.text();
+                          const lines = text.split(/\r?\n/).filter((l) => l.trim());
+                          if (lines.length < 2) {
+                            toast.error("CSV must have a header row and at least 1 question.");
+                            return;
+                          }
+                          const startId = questions.length
+                            ? Math.max(...questions.map((q) => q.id)) + 1
+                            : 1;
+                          const imported: QuestionItem[] = [];
+                          for (let i = 1; i < lines.length; i++) {
+                            const cols = lines[i].split(",").map((c) => c.trim());
+                            if (!cols[0]) continue;
+                            imported.push({
+                              id: startId + imported.length,
+                              questionEn: cols[0],
+                              questionHi: cols[1] || "",
+                              options: [
+                                { label: "A", en: cols[2] || "", hi: "" },
+                                { label: "B", en: cols[3] || "", hi: "" },
+                                { label: "C", en: cols[4] || "", hi: "" },
+                                { label: "D", en: cols[5] || "", hi: "" },
+                              ],
+                              correctAnswer: (["A", "B", "C", "D"].includes(cols[6])
+                                ? cols[6]
+                                : "A") as "A" | "B" | "C" | "D",
+                              marks: cols[7] || "1",
+                              negativeMarks: cols[8] || "0.25",
+                              explanationEn: cols[9] || "",
+                              explanationHi: "",
+                            });
+                          }
+                          if (imported.length > 0) {
+                            setQuestions((prev) => [...prev, ...imported]);
+                            toast.success(`Imported ${imported.length} questions from CSV!`);
+                          }
+                          e.target.value = "";
+                        }}
+                      />
+                    </label>
 
                     <button
                       type="button"
@@ -659,7 +679,13 @@ export default function CreateMockTestPage() {
                                   onChange={(e) =>
                                     updateQuestion(q.id, { questionEn: e.target.value })
                                   }
-                                  placeholder="Enter question in English..."
+                                  onBlur={async (e) => {
+                                    if (e.target.value.trim() && !q.questionHi.trim()) {
+                                      const hi = await translateEnToHi(e.target.value);
+                                      if (hi) updateQuestion(q.id, { questionHi: hi });
+                                    }
+                                  }}
+                                  placeholder="Enter question in English (auto-translates to Hindi)..."
                                   className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs text-slate-800 outline-none focus:border-indigo-500"
                                 />
                               </div>
@@ -706,6 +732,12 @@ export default function CreateMockTestPage() {
                                       onChange={(e) =>
                                         updateOption(q.id, opt.label, "en", e.target.value)
                                       }
+                                      onBlur={async (e) => {
+                                        if (e.target.value.trim() && !opt.hi.trim()) {
+                                          const hi = await translateEnToHi(e.target.value);
+                                          if (hi) updateOption(q.id, opt.label, "hi", hi);
+                                        }
+                                      }}
                                       placeholder={`Option ${opt.label} (EN)`}
                                       className="w-full rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs outline-none focus:border-indigo-500"
                                     />
