@@ -2,10 +2,20 @@ import { NextRequest, NextResponse } from "next/server";
 import { connectDB } from "@/database/mongodb";
 import PyqQuestion from "@/database/models/PyqQuestion";
 
-export async function GET() {
+export async function GET(req: NextRequest) {
   try {
     await connectDB();
-    const pyqs = await PyqQuestion.find().sort({ createdAt: -1 }).lean();
+    const { searchParams } = new URL(req.url);
+    const exam = searchParams.get("exam")?.trim();
+    const post = searchParams.get("post")?.trim();
+    const year = searchParams.get("year")?.trim();
+
+    const filter: Record<string, unknown> = {};
+    if (exam) filter.exam = new RegExp(`^${exam}$`, "i");
+    if (post) filter.post = new RegExp(post, "i");
+    if (year) filter.year = year;
+
+    const pyqs = await PyqQuestion.find(filter).sort({ createdAt: -1 }).lean();
     return NextResponse.json({
       pyqs: pyqs.map((q) => ({ ...q, id: q._id.toString() })),
     });

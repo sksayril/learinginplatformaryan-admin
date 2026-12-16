@@ -2,10 +2,20 @@ import { NextRequest, NextResponse } from "next/server";
 import { connectDB } from "@/database/mongodb";
 import PdfPaper from "@/database/models/PdfPaper";
 
-export async function GET() {
+export async function GET(req: NextRequest) {
   try {
     await connectDB();
-    const pdfs = await PdfPaper.find().sort({ createdAt: -1 }).lean();
+    const { searchParams } = new URL(req.url);
+    const exam = searchParams.get("exam")?.trim();
+    const post = searchParams.get("post")?.trim();
+    const year = searchParams.get("year")?.trim();
+
+    const filter: Record<string, unknown> = {};
+    if (exam) filter.exam = new RegExp(`^${exam}$`, "i");
+    if (post) filter.post = new RegExp(post, "i");
+    if (year) filter.year = year;
+
+    const pdfs = await PdfPaper.find(filter).sort({ createdAt: -1 }).lean();
     return NextResponse.json({
       pdfs: pdfs.map((p) => ({ ...p, id: p._id.toString() })),
     });

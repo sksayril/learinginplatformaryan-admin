@@ -16,7 +16,15 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ test: { ...test, id: test._id.toString() } });
     }
 
-    const tests = await MockTest.find().sort({ createdAt: -1 }).lean();
+    const category = searchParams.get("category")?.trim();
+    const subCategory = searchParams.get("subCategory")?.trim();
+    const year = searchParams.get("year")?.trim();
+    const filter: Record<string, unknown> = {};
+    if (category) filter.category = new RegExp(`^${category}$`, "i");
+    if (subCategory) filter.subCategory = new RegExp(subCategory, "i");
+    if (year) filter.year = year;
+
+    const tests = await MockTest.find(filter).sort({ createdAt: -1 }).lean();
     return NextResponse.json({
       tests: tests.map((t) => ({ ...t, id: t._id.toString() })),
     });
