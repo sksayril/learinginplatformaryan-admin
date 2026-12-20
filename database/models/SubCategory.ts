@@ -5,6 +5,8 @@ export interface ISubCategory {
   parentCategoryId: string;
   parentCategoryName: string;
   logoUrl: string;
+  syllabus: string;
+  examPattern: string;
   mockTests: number;
   pyqQuestions: number;
   status: "Active" | "Inactive";
@@ -16,6 +18,8 @@ const SubCategorySchema = new Schema<ISubCategory>(
     parentCategoryId: { type: String, required: true },
     parentCategoryName: { type: String, required: true, trim: true },
     logoUrl: { type: String, default: "" },
+    syllabus: { type: String, default: "" },
+    examPattern: { type: String, default: "" },
     mockTests: { type: Number, default: 0 },
     pyqQuestions: { type: Number, default: 0 },
     status: { type: String, enum: ["Active", "Inactive"], default: "Active" },

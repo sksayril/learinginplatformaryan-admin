@@ -21,7 +21,15 @@ export async function GET() {
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
-    const { name, parentCategoryId, parentCategoryName, logoUrl, status } = body;
+    const {
+      name,
+      parentCategoryId,
+      parentCategoryName,
+      logoUrl,
+      syllabus,
+      examPattern,
+      status,
+    } = body;
 
     if (!name?.trim() || !parentCategoryId || !parentCategoryName) {
       return NextResponse.json(
@@ -36,6 +44,8 @@ export async function POST(req: NextRequest) {
       parentCategoryId,
       parentCategoryName,
       logoUrl: logoUrl || "",
+      syllabus: typeof syllabus === "string" ? syllabus : "",
+      examPattern: typeof examPattern === "string" ? examPattern : "",
       status: status === "Inactive" ? "Inactive" : "Active",
     });
 
@@ -57,7 +67,16 @@ export async function POST(req: NextRequest) {
 export async function PUT(req: NextRequest) {
   try {
     const body = await req.json();
-    const { id, name, parentCategoryId, parentCategoryName, logoUrl, status } = body;
+    const {
+      id,
+      name,
+      parentCategoryId,
+      parentCategoryName,
+      logoUrl,
+      syllabus,
+      examPattern,
+      status,
+    } = body;
 
     if (!id || !name?.trim()) {
       return NextResponse.json({ error: "ID and name are required." }, { status: 400 });
@@ -71,6 +90,8 @@ export async function PUT(req: NextRequest) {
         parentCategoryId,
         parentCategoryName,
         logoUrl: logoUrl || "",
+        syllabus: typeof syllabus === "string" ? syllabus : "",
+        examPattern: typeof examPattern === "string" ? examPattern : "",
         status: status === "Inactive" ? "Inactive" : "Active",
       },
       { new: true }

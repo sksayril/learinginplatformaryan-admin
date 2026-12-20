@@ -23,6 +23,8 @@ interface SubCategoryItem {
   parentCategoryId: string;
   parentCategoryName: string;
   logoUrl: string;
+  syllabus?: string;
+  examPattern?: string;
   mockTests: number;
   pyqQuestions: number;
   status: "Active" | "Inactive";
@@ -58,6 +60,8 @@ export default function CategoryManagementPage() {
   const [subName, setSubName] = useState("");
   const [subParentId, setSubParentId] = useState("");
   const [subLogoUrl, setSubLogoUrl] = useState("");
+  const [subSyllabus, setSubSyllabus] = useState("");
+  const [subExamPattern, setSubExamPattern] = useState("");
   const [subUploading, setSubUploading] = useState(false);
   const [subStatus, setSubStatus] = useState<"Active" | "Inactive">("Active");
   const [subSaving, setSubSaving] = useState(false);
@@ -222,6 +226,8 @@ export default function CategoryManagementPage() {
     setSubName("");
     setSubParentId(categories[0].id);
     setSubLogoUrl("");
+    setSubSyllabus("");
+    setSubExamPattern("");
     setSubStatus("Active");
     setSubModalOpen(true);
   };
@@ -231,6 +237,8 @@ export default function CategoryManagementPage() {
     setSubName(sub.name);
     setSubParentId(sub.parentCategoryId);
     setSubLogoUrl(sub.logoUrl || "");
+    setSubSyllabus(sub.syllabus || "");
+    setSubExamPattern(sub.examPattern || "");
     setSubStatus(sub.status);
     setSubModalOpen(true);
   };
@@ -251,6 +259,8 @@ export default function CategoryManagementPage() {
             parentCategoryId: parentCat.id,
             parentCategoryName: parentCat.name,
             logoUrl: subLogoUrl,
+            syllabus: subSyllabus,
+            examPattern: subExamPattern,
             status: subStatus,
           }
         : {
@@ -258,6 +268,8 @@ export default function CategoryManagementPage() {
             parentCategoryId: parentCat.id,
             parentCategoryName: parentCat.name,
             logoUrl: subLogoUrl,
+            syllabus: subSyllabus,
+            examPattern: subExamPattern,
             status: subStatus,
           };
 
@@ -910,6 +922,30 @@ export default function CategoryManagementPage() {
                   <option value="Active">Active</option>
                   <option value="Inactive">Inactive</option>
                 </select>
+              </div>
+              <div>
+                <label className="mb-1 block font-semibold text-slate-700">
+                  Syllabus Details
+                </label>
+                <textarea
+                  rows={3}
+                  value={subSyllabus}
+                  onChange={(e) => setSubSyllabus(e.target.value)}
+                  placeholder="Enter subject-wise syllabus topics..."
+                  className="w-full rounded-xl border border-slate-200 px-3.5 py-2 text-sm outline-none focus:border-indigo-500"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block font-semibold text-slate-700">
+                  Exam Pattern Details
+                </label>
+                <textarea
+                  rows={3}
+                  value={subExamPattern}
+                  onChange={(e) => setSubExamPattern(e.target.value)}
+                  placeholder="e.g. 100 Questions, 200 Marks, 60 Mins, -0.50 Negative..."
+                  className="w-full rounded-xl border border-slate-200 px-3.5 py-2 text-sm outline-none focus:border-indigo-500"
+                />
               </div>
               <div className="flex justify-end gap-2 pt-3">
                 <button
