@@ -118,8 +118,8 @@ export default function LoginFormCard() {
         </p>
       </div>
 
-      {/* Segmented Toggle: Login | Sign Up */}
-      <div className="mt-6 grid grid-cols-2 rounded-xl border border-slate-200 bg-slate-50/70 p-1">
+      {/* Segmented Toggle: Login */}
+      <div className="mt-6 grid grid-cols-1 rounded-xl border border-slate-200 bg-slate-50/70 p-1">
         <button
           type="button"
           onClick={() => {
@@ -127,11 +127,10 @@ export default function LoginFormCard() {
             setError("");
             setInfo("");
           }}
-          className={`flex items-center justify-center gap-2 rounded-lg py-2.5 text-sm font-semibold transition-all ${
-            activeTab === "login"
+          className={`flex items-center justify-center gap-2 rounded-lg py-2.5 text-sm font-semibold transition-all ${activeTab === "login"
               ? "bg-gradient-to-r from-[#5b21b6] to-[#7c3aed] text-white shadow-md shadow-violet-500/25"
               : "text-slate-600 hover:text-slate-900"
-          }`}
+            }`}
         >
           <svg
             className="h-4 w-4"
@@ -149,6 +148,7 @@ export default function LoginFormCard() {
           Login
         </button>
 
+        {/* Sign Up tab commented out
         <button
           type="button"
           onClick={() => {
@@ -156,11 +156,10 @@ export default function LoginFormCard() {
             setError("");
             setInfo("");
           }}
-          className={`flex items-center justify-center gap-2 rounded-lg py-2.5 text-sm font-semibold transition-all ${
-            activeTab === "signup"
+          className={`flex items-center justify-center gap-2 rounded-lg py-2.5 text-sm font-semibold transition-all ${activeTab === "signup"
               ? "bg-gradient-to-r from-[#5b21b6] to-[#7c3aed] text-white shadow-md shadow-violet-500/25"
               : "text-slate-600 hover:text-slate-900"
-          }`}
+            }`}
         >
           <svg
             className="h-4 w-4"
@@ -177,6 +176,7 @@ export default function LoginFormCard() {
           </svg>
           Sign Up
         </button>
+        */}
       </div>
 
       {/* Form */}
@@ -345,12 +345,12 @@ export default function LoginFormCard() {
           {isLoading
             ? "Signing in..."
             : activeTab === "login"
-            ? "Login"
-            : "Create Account"}
+              ? "Login"
+              : "Create Account"}
         </button>
       </form>
 
-      {/* Divider */}
+      {/* Divider & Social / OTP Buttons & Demo Credentials Helper commented out
       <div className="my-5 flex items-center gap-3">
         <div className="h-px flex-1 bg-slate-200" />
         <span className="text-xs font-medium text-slate-400">
@@ -359,7 +359,6 @@ export default function LoginFormCard() {
         <div className="h-px flex-1 bg-slate-200" />
       </div>
 
-      {/* Social / OTP Buttons */}
       <div className="grid grid-cols-2 gap-3">
         <button
           type="button"
@@ -368,24 +367,6 @@ export default function LoginFormCard() {
           }
           className="flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
         >
-          <svg className="h-4 w-4" viewBox="0 0 24 24">
-            <path
-              fill="#EA4335"
-              d="M12 5.04c1.94 0 3.51.68 4.75 1.81l3.51-3.51C18.13 1.38 15.32.25 12 .25 7.36.25 3.37 2.9 1.38 6.77l4.08 3.17C6.44 6.99 8.99 5.04 12 5.04z"
-            />
-            <path
-              fill="#4285F4"
-              d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58l3.72 2.89c2.17-2 3.7-4.96 3.7-8.71z"
-            />
-            <path
-              fill="#FBBC05"
-              d="M5.46 14.06A7.12 7.12 0 015.08 12c0-.71.13-1.4.38-2.06L1.38 6.77A11.97 11.97 0 000 12c0 1.94.46 3.77 1.38 5.23l4.08-3.17z"
-            />
-            <path
-              fill="#34A853"
-              d="M12 23.75c3.24 0 5.95-1.08 7.93-2.91l-3.72-2.89c-1.08.72-2.45 1.16-4.21 1.16-3.01 0-5.56-1.95-6.54-4.9L1.38 17.38C3.37 21.1 7.36 23.75 12 23.75z"
-            />
-          </svg>
           Google
         </button>
 
@@ -398,36 +379,10 @@ export default function LoginFormCard() {
           }
           className="flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
         >
-          <svg
-            className="h-4 w-4 text-slate-600"
-            fill="none"
-            viewBox="0 0 24 24"
-            stroke="currentColor"
-            strokeWidth={1.8}
-          >
-            <path
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              d="M12 18h.01M8 21h8a2 2 0 002-2V5a2 2 0 00-2-2H8a2 2 0 00-2 2v14a2 2 0 002 2z"
-            />
-          </svg>
           Continue with Mobile (OTP)
         </button>
       </div>
 
-      {/* Footer */}
-      <p className="mt-5 text-center text-xs text-slate-500">
-        Don&apos;t have an account?{" "}
-        <button
-          type="button"
-          onClick={() => setActiveTab("signup")}
-          className="font-semibold text-violet-700 hover:underline"
-        >
-          Sign Up Now
-        </button>
-      </p>
-
-      {/* Demo Credentials Helper */}
       <div className="mt-4 flex items-center justify-between rounded-xl border border-dashed border-violet-200 bg-violet-50/60 px-3.5 py-2 text-[11px] text-slate-600">
         <div>
           <span className="font-semibold text-violet-800">Demo:</span>{" "}
@@ -444,6 +399,7 @@ export default function LoginFormCard() {
           Auto-fill
         </button>
       </div>
+      */}
     </div>
   );
 }
